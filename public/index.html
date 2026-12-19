@@ -178,7 +178,7 @@ body.can-drag .card:active{cursor:grabbing}
 
 <div class="layout">
 <main class="main">
-<div class="drag-hint">✋ 管理员：长按/按住卡片拖动可调整顺序，松手自动保存为手动排序</div><div class="grid" id="grid"><div class="empty">加载中…</div></div>
+<div class="drag-hint">⬆⬇ 管理员：点卡片上的上移/下移箭头调整顺序，自动保存为手动排序</div><div class="grid" id="grid"><div class="empty">加载中…</div></div>
 <button class="loadmore" id="loadMore" style="display:none">加载更多</button>
 </main>
 
@@ -292,7 +292,7 @@ function card(p,rank){
   <div style="flex:1;min-width:0">
   <h4>${esc(p.title)}</h4>
   <div class="meta"><span class="author">${esc(name)}</span>${p.author_role==='admin'?' ✔':''} · ${relTime(p.created_at)}</div>
-  <div class="card-actions">${likeBtnHtml(p)}<button class="comment-link" data-comment="${p.id}">💬 ${p.comment_count||0} 评论</button></div>
+  <div class="card-actions">${likeBtnHtml(p)}<button class="comment-link" data-comment="${p.id}">💬 ${p.comment_count||0} 评论</button>${user()&&user().role==='admin'?`<button class="comment-link move-btn" data-move-up="${p.id}" title="上移（往前）">⬆ 上移</button><button class="comment-link move-btn" data-move-down="${p.id}" title="下移（往后）">⬇ 下移</button>`:''}</div>
   </div>
   </div>
   </article>`;
@@ -342,27 +342,18 @@ async function saveOrder(){
 function enableDrag(){
   const u=user();document.body.classList.toggle('can-drag',!!(u&&u.role==='admin'));
   if(!(u&&u.role==='admin'))return;
-  document.querySelectorAll('.card').forEach(el=>{
-    el.draggable=true;
-    el.addEventListener('dragstart',e=>{dragEl=el;dragMoved=false;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',el.dataset.post)}catch{}});
-    el.addEventListener('dragend',()=>{el.classList.remove('dragging');document.querySelectorAll('.card').forEach(c=>c.classList.remove('drag-over'));if(dragMoved)saveOrder();dragEl=null});
-    el.addEventListener('dragover',e=>{e.preventDefault();if(!dragEl||dragEl===el)return;el.classList.add('drag-over');
-      const r=el.getBoundingClientRect(),after=(e.clientY-r.top)>r.height/2||((e.clientY-r.top)>r.height/3&&(e.clientX-r.left)>r.width/2);
-      const parent=el.parentNode;
-      if(after&&el.nextSibling!==dragEl){parent.insertBefore(dragEl,el.nextSibling);dragMoved=true}
-      else if(!after&&el!==dragEl.nextSibling){parent.insertBefore(dragEl,el);dragMoved=true}
-    });
-    el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
-    // touch: long-press then move
-    let timer=null,touchDrag=false;
-    el.addEventListener('touchstart',e=>{timer=setTimeout(()=>{touchDrag=true;dragEl=el;dragMoved=false;el.classList.add('dragging');toast('拖动中，松手保存顺序')},450)},{passive:true});
-    el.addEventListener('touchmove',e=>{if(!touchDrag){clearTimeout(timer);return}e.preventDefault();
-      const t=e.touches[0],target=document.elementFromPoint(t.clientX,t.clientY)?.closest('.card');
-      if(target&&target!==el){const r=target.getBoundingClientRect(),after=(t.clientY-r.top)>r.height/2;
-        target.parentNode.insertBefore(el,after?target.nextSibling:target);dragMoved=true}
-    },{passive:false});
-    el.addEventListener('touchend',()=>{clearTimeout(timer);if(touchDrag){touchDrag=false;el.classList.remove('dragging');if(dragMoved)saveOrder();dragEl=null}});
-    el.addEventListener('click',e=>{if(dragMoved){e.stopImmediatePropagation();e.preventDefault();dragMoved=false}},true);
+  document.querySelectorAll('[data-move-up],[data-move-down]').forEach(btn=>{
+    btn.onclick=async e=>{
+      e.stopPropagation();
+      const card=btn.closest('.card');if(!card)return;
+      const up=btn.hasAttribute('data-move-up');
+      const sibling=up?card.previousElementSibling:card.nextElementSibling;
+      if(!sibling||!sibling.classList.contains('card')){toast(up?'已经是第一篇了':'已经是最后一篇了');return}
+      btn.disabled=true;
+      if(up)card.parentNode.insertBefore(card,sibling);else card.parentNode.insertBefore(sibling,card);
+      await saveOrder();
+      btn.disabled=false;
+    };
   });
 }
 function bindCards(){
