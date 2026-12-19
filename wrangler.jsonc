@@ -17,21 +17,12 @@
 		{
 			"binding": "cforum_db",
 			"database_name": "cforum-db",
-			"database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+			"database_id": "c6f68a01-2665-465b-928a-2994e3335da2",
 			
 			"migrations_dir": "migrations"
 		}
 	],
-	/**
-	 * R2 Object Storage (for image uploads)
-	 * https://developers.cloudflare.com/r2/api/workers/workers-api-reference/
-	 */
-	"r2_buckets": [
-		{
-			"binding": "BUCKET",
-			"bucket_name": "cforum-images"
-		}
-	],
+	// R2 not enabled on account yet; re-add r2_buckets BUCKET/cforum-images after enabling R2.
 	/**
 	 * Enable default *.workers.dev domain
 	 */
