@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MCP 管理 - CForum 后台</title>
+<style>
+  :root{--bg:#FAF9F5;--card:#fff;--parchment:#F5F0E8;--accent:#D97757;--accent-dark:#C15F3C;--ink:#3D3929;--muted:#73706A;--border:#E8E2D6}
+  @media (prefers-color-scheme:dark){:root{--bg:#262624;--card:#30302E;--parchment:#3A3833;--accent:#E08A6B;--accent-dark:#E08A6B;--ink:#F0EDE4;--muted:#B8B2A4;--border:#45423B}}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-family:Georgia,"Songti SC","SimSun",serif;font-weight:600;font-size:30px;margin:0 0 4px}
+  h2{font-family:Georgia,"Songti SC","SimSun",serif;font-weight:600;font-size:20px;margin:0 0 12px}
+  .sub{color:var(--muted);margin-bottom:24px}.sub a{color:var(--accent-dark)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px;box-shadow:0 1px 3px rgba(61,57,41,.05)}
+  code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+  pre{background:var(--parchment);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:500}
+  .tag{display:inline-block;background:var(--parchment);border:1px solid var(--border);color:var(--accent-dark);border-radius:999px;padding:1px 10px;font-size:12px;margin-right:4px}
+  label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
+  input[type=text],input[type=datetime-local],select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--ink);font-size:15px}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .scopes{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}.scopes label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)}
+  button{background:var(--accent);color:#fff;border:none;border-radius:999px;padding:10px 22px;font-size:15px;cursor:pointer;margin-top:16px}
+  button:hover{background:var(--accent-dark)}
+  button.ghost{background:transparent;color:var(--accent-dark);border:1px solid var(--border);padding:5px 14px;font-size:13px;margin:0 4px 0 0}
+  .err{color:#B3261E}.ok{color:#4C7A3F}.muted{color:var(--muted);font-size:13px}
+  #newToken{display:none;border:1px solid var(--accent);background:var(--parchment);border-radius:10px;padding:14px;margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MCP 管理</h1>
+  <div class="sub">CForum 的 Model Context Protocol 接口 · <a href="/admin">← 返回管理后台</a> · <a href="/">首页</a></div>
+  <div id="gate" class="card" style="display:none">
+    <h2>需要管理员登录</h2>
+    <p class="muted">此页仅管理员可用。请先<a href="/login">登录</a>管理员账号后再回来。</p>
+  </div>
+  <div id="main" style="display:none">
+    <div class="card">
+      <h2>连接信息</h2>
+      <table>
+        <tr><th style="width:160px">端点地址</th><td><code id="endpoint"></code></td></tr>
+        <tr><th>协议</th><td id="protocol"></td></tr>
+        <tr><th>鉴权</th><td><code>Authorization: Bearer &lt;令牌&gt;</code></td></tr>
+      </table>
+      <label>客户端配置示例（把令牌换成创建时显示的明文）</label>
+      <pre id="configExample"></pre>
+    </div>
+    <div class="card">
+      <h2>工具与权限</h2>
+      <table><thead><tr><th>工具</th><th>所需权限</th><th>说明</th></tr></thead><tbody id="tools"></tbody></table>
+      <p class="muted">权限范围：read 只读 · post 发帖 · comment 评论 · like 点赞 · admin 管理（置顶/建分类）。令牌只能调用其权限内的工具，tools/list 也只列出有权限的工具。写操作以令牌的「代表用户」身份执行，点赞遵守 12 小时规则。</p>
+    </div>
+    <div class="card">
+      <h2>创建令牌</h2>
+      <label>名称</label><input type="text" id="tName" placeholder="如：我的 AI 助手（只读）" />
+      <label>代表用户（写操作以此身份执行）</label><select id="tUser"></select>
+      <label>权限范围</label>
+      <div class="scopes" id="tScopes"></div>
+      <label>过期时间（留空 = 永不过期）</label><input type="datetime-local" id="tExpires" />
+      <button id="createBtn">创建令牌</button>
+      <div id="newToken"><strong>令牌已创建，明文只显示这一次，请立即复制保存：</strong><pre id="newTokenValue"></pre></div>
+      <p id="createMsg"></p>
+    </div>
+    <div class="card">
+      <h2>令牌列表</h2>
+      <table><thead><tr><th>名称</th><th>权限</th><th>代表用户</th><th>状态</th><th>创建 / 最后使用</th><th>操作</th></tr></thead>
+      <tbody id="tokens"></tbody></table>
+      <p class="muted">库中只存令牌哈希，明文无法找回；丢失只能删除重建。</p>
+    </div>
+  </div>
+</div>
+<script>
+const token = localStorage.getItem('token');
+const headers = () => ({'Content-Type':'application/json','Authorization':'Bearer '+token});
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path, opts={}) {
+  const r = await fetch(path, {...opts, headers: headers()});
+  const data = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.error || ('HTTP '+r.status));
+  return data;
+}
+async function load() {
+  if (!token) { document.getElementById('gate').style.display='block'; return; }
+  let info;
+  try { info = await api('/api/admin/mcp/info'); }
+  catch(e) { document.getElementById('gate').style.display='block'; return; }
+  document.getElementById('main').style.display='block';
+  document.getElementById('endpoint').textContent = info.endpoint;
+  document.getElementById('protocol').textContent = info.protocol + ' · protocolVersion ' + info.protocolVersion;
+  document.getElementById('configExample').textContent = JSON.stringify({
+    mcpServers: { cforum: { type:'streamable-http', url: info.endpoint,
+      headers: { Authorization: 'Bearer <你的令牌>' } } }
+  }, null, 2);
+  document.getElementById('tools').innerHTML = info.tools.map(t =>
+    `<tr><td><code>${esc(t.name)}</code></td><td><span class="tag">${esc(t.scope)}</span></td><td>${esc(t.description)}</td></tr>`).join('');
+  document.getElementById('tUser').innerHTML = info.users.map(u =>
+    `<option value="${u.id}">${esc(u.username)}（${esc(u.email)}${u.role==='admin'?' · 管理员':''}）</option>`).join('');
+  const scopeLabels = {read:'只读 read',post:'发帖 post',comment:'评论 comment',like:'点赞 like',admin:'管理 admin'};
+  document.getElementById('tScopes').innerHTML = info.scopes.map(s =>
+    `<label><input type="checkbox" value="${s}" ${s==='read'?'checked':''}/> ${scopeLabels[s]||s}</label>`).join('');
+  await loadTokens();
+}
+async function loadTokens() {
+  const {tokens} = await api('/api/admin/mcp/tokens');
+  const now = Math.floor(Date.now()/1000);
+  document.getElementById('tokens').innerHTML = tokens.length ? tokens.map(t => {
+    const expired = t.expires_at && t.expires_at <= now;
+    const status = !t.enabled ? '<span class="err">已禁用</span>' : expired ? '<span class="err">已过期</span>' : '<span class="ok">启用中</span>';
+    const exp = t.expires_at ? '<br><span class="muted">过期：'+new Date(t.expires_at*1000).toLocaleString()+'</span>' : '';
+    return `<tr><td>${esc(t.name)}<br><code class="muted">${esc(t.token_prefix||'')}…</code></td>
+      <td>${t.scopes.map(s=>`<span class="tag">${esc(s)}</span>`).join('')}</td>
+      <td>${esc(t.user_name)}<br><span class="muted">${esc(t.user_email)}</span></td>
+      <td>${status}${exp}</td>
+      <td class="muted">${esc(t.created_at||'')}<br>${esc(t.last_used_at||'从未使用')}</td>
+      <td><button class="ghost" onclick="toggleToken(${t.id})">${t.enabled?'禁用':'启用'}</button>
+          <button class="ghost" onclick="deleteToken(${t.id})">删除</button></td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="muted">还没有令牌，在上方创建第一个。</td></tr>';
+}
+async function toggleToken(id){ await api(`/api/admin/mcp/tokens/${id}/toggle`,{method:'POST',body:'{}'}); loadTokens(); }
+async function deleteToken(id){ if(!confirm('确定删除这个令牌？使用它的客户端将立即无法连接。'))return;
+  await api(`/api/admin/mcp/tokens/${id}`,{method:'DELETE'}); loadTokens(); }
+document.getElementById('createBtn').onclick = async () => {
+  const msg = document.getElementById('createMsg'); msg.textContent='';
+  const scopes = [...document.querySelectorAll('#tScopes input:checked')].map(i=>i.value);
+  const body = { name: document.getElementById('tName').value.trim(),
+    user_id: Number(document.getElementById('tUser').value), scopes };
+  const exp = document.getElementById('tExpires').value;
+  if (exp) body.expires_at = new Date(exp).toISOString();
+  try {
+    const r = await api('/api/admin/mcp/tokens',{method:'POST',body:JSON.stringify(body)});
+    document.getElementById('newToken').style.display='block';
+    document.getElementById('newTokenValue').textContent = r.token;
+    msg.innerHTML = '<span class="ok">创建成功。</span>';
+    loadTokens();
+  } catch(e){ msg.innerHTML = '<span class="err">'+esc(e.message)+'</span>'; }
+};
+load();
+</script>
+</body>
+</html>
