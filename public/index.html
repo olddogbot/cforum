@@ -91,15 +91,15 @@ button:disabled{cursor:wait;opacity:.6}
 .cat-list a:hover{color:var(--clay-deep);padding-left:6px}
 .cat-list .n{color:var(--faint);font-size:12px}
 .main{flex:1;min-width:0}
-.grid{columns:3;column-gap:16px}
-.card{cursor:pointer;break-inside:avoid;margin-bottom:16px;background:var(--surface);border:1px solid var(--border-soft);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);transition:box-shadow .25s,transform .25s}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
+.card{cursor:pointer;background:var(--surface);border:1px solid var(--border-soft);border-radius:16px;overflow:hidden;box-shadow:var(--shadow);transition:box-shadow .25s,transform .25s}
 .card:hover{box-shadow:var(--shadow-hover);transform:translateY(-2px)}
 .cover{position:relative;overflow:hidden}
 
 .cover .poster{width:100%;padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px;color:var(--text)}
 .cover .poster .p-cat{font-size:11.5px;font-weight:700;letter-spacing:2.2px;color:var(--clay-deep);text-transform:uppercase}
 .cover .poster .p-title{font-family:var(--serif);font-size:20px;font-weight:600;line-height:1.42;color:var(--text-strong);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cover .poster .p-excerpt{font-size:13px;line-height:1.7;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cover .poster .p-excerpt{white-space:pre-line;font-size:13px;line-height:1.7;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .badge-view{position:absolute;right:12px;bottom:12px;background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(6px);color:var(--muted);font-size:11.5px;font-weight:500;padding:3px 9px;border-radius:999px;border:1px solid var(--border-soft)}
 .badge-pin{position:absolute;left:10px;bottom:10px;background:var(--clay);color:#FFF8F2;font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;z-index:2;box-shadow:var(--shadow)}
 .badge-hot{position:absolute;right:10px;top:10px;background:var(--clay);color:#FFF8F2;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;z-index:2;box-shadow:var(--shadow)}
@@ -115,7 +115,7 @@ button:disabled{cursor:wait;opacity:.6}
 .like-btn.liked{background:var(--clay-soft);color:var(--clay-deep)}
 .like-btn.cooling{color:var(--faint);font-weight:500}
 .comment-link:hover{background:var(--chip-hover);color:var(--text-strong)}
-.empty{column-span:all;text-align:center;color:var(--faint);padding:90px 0;font-size:15px;font-family:var(--serif)}
+.empty{grid-column:1/-1;text-align:center;color:var(--faint);padding:90px 0;font-size:15px;font-family:var(--serif)}
 .loadmore{display:block;margin:28px auto 0;background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:12px 34px;font-size:14px;font-weight:500;box-shadow:var(--shadow);transition:all .2s}
 .loadmore:hover{border-color:var(--clay);color:var(--clay-deep)}
 .modal-bg{position:fixed;inset:0;background:rgba(38,36,28,.44);backdrop-filter:blur(4px);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
@@ -135,11 +135,17 @@ button:disabled{cursor:wait;opacity:.6}
 .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(20px);background:var(--text-strong);color:var(--bg);padding:13px 24px;border-radius:13px;font-size:14px;z-index:200;opacity:0;pointer-events:none;transition:all .25s;max-width:90vw;text-align:center;box-shadow:var(--shadow-hover)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 @media(prefers-color-scheme:dark){.cover .poster{color:#4A4636}.cover .poster .p-title{color:#33301F}.cover .poster .p-excerpt{color:#6E6A5C}.cover .poster .p-cat{color:#B85C38}.badge-view,.badge-hot{background:rgba(255,252,245,.85)}}
+.card.dragging{opacity:.55;outline:2px dashed var(--clay);outline-offset:-2px;transform:scale(.98);z-index:5}
+.card.drag-over{outline:2px solid var(--clay);outline-offset:-2px}
+.drag-hint{display:none;font-size:12px;color:var(--clay-deep);background:var(--clay-soft);border-radius:999px;padding:4px 12px;margin-bottom:12px;width:fit-content}
+body.can-drag .drag-hint{display:block}
+body.can-drag .card{cursor:grab;touch-action:pan-y}
+body.can-drag .card:active{cursor:grabbing}
 .bottom-nav{display:none}
-@media(max-width:1280px){.grid{columns:2}}
+@media(max-width:1280px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:1100px){.layout{flex-direction:column}.sidebar{width:100%;position:static;order:2}.main{width:100%}}
 @media(max-width:760px){
-.grid{columns:2;column-gap:10px}.card{margin-bottom:10px;border-radius:13px}
+.grid{grid-template-columns:repeat(2,1fr);gap:10px}.card{border-radius:13px}
 .topbar{gap:10px;padding:9px 14px}.chips{top:63px;padding-left:14px;padding-right:14px}
 .layout{padding:10px 12px 84px}.logo span.name{display:none}.logo small{display:none}
 .btn-create{display:none}.cover .poster{padding:14px 13px 12px}
@@ -172,7 +178,7 @@ button:disabled{cursor:wait;opacity:.6}
 
 <div class="layout">
 <main class="main">
-<div class="grid" id="grid"><div class="empty">加载中…</div></div>
+<div class="drag-hint">✋ 管理员：长按/按住卡片拖动可调整顺序，松手自动保存为手动排序</div><div class="grid" id="grid"><div class="empty">加载中…</div></div>
 <button class="loadmore" id="loadMore" style="display:none">加载更多</button>
 </main>
 
@@ -316,13 +322,48 @@ async function fetchPosts(append=false){
     const lm=$('#loadMore');
     lm.style.display=(offset+posts.length<total)?'block':'none';
     lm.disabled=false;lm.textContent='加载更多';
-    bindCards();
+    bindCards();enableDrag();
     return posts;
   }catch(e){
     grid.innerHTML='<div class="empty">加载失败：'+esc(e.message)+' <button class="chip" onclick="location.reload()">刷新重试</button></div>';
     toast('帖子加载失败，请刷新重试');
     return [];
   }
+}
+let dragEl=null,dragMoved=false;
+async function saveOrder(){
+  const ids=[...document.querySelectorAll('.card')].map(el=>Number(el.dataset.post));
+  try{
+    const res=await fetch('/api/admin/posts/reorder',{method:'POST',headers:authHeaders(),body:JSON.stringify({ids})});
+    if(!res.ok)throw new Error('保存失败 ('+res.status+')');
+    sort='manual';renderChips();toast('顺序已保存（手动排序），所有访客将看到此顺序');
+  }catch(e){toast(e.message);offset=0;fetchPosts()}
+}
+function enableDrag(){
+  const u=user();document.body.classList.toggle('can-drag',!!(u&&u.role==='admin'));
+  if(!(u&&u.role==='admin'))return;
+  document.querySelectorAll('.card').forEach(el=>{
+    el.draggable=true;
+    el.addEventListener('dragstart',e=>{dragEl=el;dragMoved=false;el.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',el.dataset.post)}catch{}});
+    el.addEventListener('dragend',()=>{el.classList.remove('dragging');document.querySelectorAll('.card').forEach(c=>c.classList.remove('drag-over'));if(dragMoved)saveOrder();dragEl=null});
+    el.addEventListener('dragover',e=>{e.preventDefault();if(!dragEl||dragEl===el)return;el.classList.add('drag-over');
+      const r=el.getBoundingClientRect(),after=(e.clientY-r.top)>r.height/2||((e.clientY-r.top)>r.height/3&&(e.clientX-r.left)>r.width/2);
+      const parent=el.parentNode;
+      if(after&&el.nextSibling!==dragEl){parent.insertBefore(dragEl,el.nextSibling);dragMoved=true}
+      else if(!after&&el!==dragEl.nextSibling){parent.insertBefore(dragEl,el);dragMoved=true}
+    });
+    el.addEventListener('dragleave',()=>el.classList.remove('drag-over'));
+    // touch: long-press then move
+    let timer=null,touchDrag=false;
+    el.addEventListener('touchstart',e=>{timer=setTimeout(()=>{touchDrag=true;dragEl=el;dragMoved=false;el.classList.add('dragging');toast('拖动中，松手保存顺序')},450)},{passive:true});
+    el.addEventListener('touchmove',e=>{if(!touchDrag){clearTimeout(timer);return}e.preventDefault();
+      const t=e.touches[0],target=document.elementFromPoint(t.clientX,t.clientY)?.closest('.card');
+      if(target&&target!==el){const r=target.getBoundingClientRect(),after=(t.clientY-r.top)>r.height/2;
+        target.parentNode.insertBefore(el,after?target.nextSibling:target);dragMoved=true}
+    },{passive:false});
+    el.addEventListener('touchend',()=>{clearTimeout(timer);if(touchDrag){touchDrag=false;el.classList.remove('dragging');if(dragMoved)saveOrder();dragEl=null}});
+    el.addEventListener('click',e=>{if(dragMoved){e.stopImmediatePropagation();e.preventDefault();dragMoved=false}},true);
+  });
 }
 function bindCards(){
   document.querySelectorAll('.card').forEach(el=>{
@@ -354,7 +395,7 @@ function bindCards(){
   });
 }
 function renderChips(){
-  const sorts=[['hot','🔥 热度优先'],['time','最新发布'],['likes','最多点赞'],['views','最多浏览'],['comments','最多评论']];
+  const sorts=[['hot','🔥 热度优先'],['manual','✋ 手动排序'],['time','最新发布'],['likes','最多点赞'],['views','最多浏览'],['comments','最多评论']];
   $('#chips').innerHTML=
   `<button class="chip ${!activeCat?'active':''}" data-cat="">全部</button>`+
   categories.map(c=>`<button class="chip ${activeCat===c.id?'active':''}" data-cat="${c.id}">${esc(c.name)}</button>`).join('')+

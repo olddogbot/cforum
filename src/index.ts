@@ -187,6 +187,12 @@ export default {
 				}
 			} catch (e) { console.error('likes migration failed', e); }
 			try {
+				const cols:any = await env.cforum_db.prepare("PRAGMA table_info(posts)").all();
+				if (!(cols.results||[]).some((c:any)=>c.name==='sort_order')) {
+					await env.cforum_db.prepare('ALTER TABLE posts ADD COLUMN sort_order INTEGER').run();
+				}
+			} catch (e) { console.error('sort_order migration failed', e); }
+			try {
 				await env.cforum_db.prepare(`CREATE TABLE IF NOT EXISTS mcp_tokens (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -240,6 +246,7 @@ export default {
   content TEXT NOT NULL,
   category_id INTEGER,
   is_pinned INTEGER DEFAULT 0,
+  sort_order INTEGER,
   view_count INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (author_id) REFERENCES users(id),
@@ -352,7 +359,7 @@ export default {
 		const MCP_PROTOCOL_VERSION = '2025-03-26';
 		const MCP_SCOPES = ['read', 'post', 'comment', 'like', 'admin'];
 		const MCP_TOOLS: any[] = [
-			{ name: 'list_posts', scope: 'read', description: '列出帖子，可按分类筛选、按热度/时间/点赞/浏览/评论排序、分页', inputSchema: { type: 'object', properties: { category_id: { type: 'integer', description: '分类 ID，可选' }, sort_by: { type: 'string', enum: ['hot', 'time', 'likes', 'views', 'comments'], description: '排序方式，默认 hot（热度=点赞×10+评论×15+浏览）' }, limit: { type: 'integer', description: '每页数量，默认 20，最大 100' }, offset: { type: 'integer', description: '偏移量，默认 0' } } } },
+			{ name: 'list_posts', scope: 'read', description: '列出帖子，可按分类筛选、按热度/时间/点赞/浏览/评论排序、分页', inputSchema: { type: 'object', properties: { category_id: { type: 'integer', description: '分类 ID，可选' }, sort_by: { type: 'string', enum: ['hot', 'manual', 'time', 'likes', 'views', 'comments'], description: '排序方式，默认 hot（热度=点赞×10+评论×15+浏览）' }, limit: { type: 'integer', description: '每页数量，默认 20，最大 100' }, offset: { type: 'integer', description: '偏移量，默认 0' } } } },
 			{ name: 'get_post', scope: 'read', description: '获取帖子详情（含评论列表），浏览量 +1', inputSchema: { type: 'object', properties: { post_id: { type: 'integer' } }, required: ['post_id'] } },
 			{ name: 'search_posts', scope: 'read', description: '按关键词搜索帖子标题与正文', inputSchema: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'integer' } }, required: ['query'] } },
 			{ name: 'list_categories', scope: 'read', description: '列出所有分类', inputSchema: { type: 'object', properties: {} } },
@@ -399,7 +406,7 @@ export default {
 				}
 				if (args.category_id) { conditions.push('posts.category_id = ?'); params.push(Number(args.category_id)); }
 				const sortBy = String(args.sort_by || 'hot').toLowerCase();
-				const sortExpr = sortBy === 'likes' ? 'like_count DESC' : sortBy === 'comments' ? 'comment_count DESC' : sortBy === 'views' ? 'posts.view_count DESC' : sortBy === 'time' ? 'posts.created_at DESC' : 'hot_score DESC';
+				const sortExpr = sortBy === 'manual' ? '(posts.sort_order IS NULL) ASC, posts.sort_order ASC' : sortBy === 'likes' ? 'like_count DESC' : sortBy === 'comments' ? 'comment_count DESC' : sortBy === 'views' ? 'posts.view_count DESC' : sortBy === 'time' ? 'posts.created_at DESC' : 'hot_score DESC';
 				let q = postSelectSql;
 				if (conditions.length) q += ` WHERE ${conditions.join(' AND ')}`;
 				q += ` ORDER BY is_pinned DESC, ${sortExpr}, posts.created_at DESC LIMIT ? OFFSET ?`;
@@ -1618,6 +1625,22 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 			}
 		}
 
+		// POST /api/admin/posts/reorder  {ids:[...]} 手动排序（管理员拖拽保存）
+		if (url.pathname === '/api/admin/posts/reorder' && method === 'POST') {
+			try {
+				const userPayload = await authenticate(request);
+				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
+				const body = await request.json() as any;
+				const ids = Array.isArray(body.ids) ? body.ids.map((x:any)=>parseInt(x)).filter((x:number)=>Number.isFinite(x)) : [];
+				if (!ids.length) return jsonResponse({ error: 'ids required' }, 400);
+				for (let i=0;i<ids.length;i++) {
+					await env.cforum_db.prepare('UPDATE posts SET sort_order = ? WHERE id = ?').bind(i, ids[i]).run();
+				}
+				await security.logAudit(userPayload.id, 'ADMIN_REORDER_POSTS', 'post', ids.join(','), { count: ids.length }, request);
+				return jsonResponse({ success: true, count: ids.length });
+			} catch (e) { return handleError(e); }
+		}
+
 		// POST /api/admin/posts/:id/pin
 		if (url.pathname.match(/^\/api\/admin\/posts\/\d+\/pin$/) && method === 'POST') {
 			const id = url.pathname.split('/')[4];
@@ -1959,7 +1982,9 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				}
 
 				const sortExpr =
-					sortByRaw === 'hot'
+					sortByRaw === 'manual'
+						? `(posts.sort_order IS NULL) ASC, posts.sort_order ASC`
+						: sortByRaw === 'hot'
 						? `hot_score ${sortDir}`
 						: sortByRaw === 'likes'
 						? `like_count ${sortDir}`
