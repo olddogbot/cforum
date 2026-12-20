@@ -30,6 +30,7 @@ CREATE TABLE users (
 CREATE TABLE categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
+  sort_order INTEGER,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -104,7 +105,7 @@ INSERT INTO settings (key, value) VALUES ('turnstile_enabled', '0');
 -- Insert some dummy data
 -- Seed users removed; create admin manually in D1 (see README).
 
-INSERT INTO categories (name) VALUES ('General'), ('Tech'), ('Random');
+INSERT INTO categories (name, sort_order) VALUES ('General', 0), ('Tech', 1), ('Random', 2);
 
 INSERT INTO posts (author_id, title, content, category_id) VALUES (1, 'Welcome to CForum', 'This is an official announcement from the admin.', 1);
 INSERT INTO posts (author_id, title, content, category_id) VALUES (2, 'Hello World', 'This is the first post by Alice!', 2);

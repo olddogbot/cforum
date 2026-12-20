@@ -155,6 +155,30 @@ export function AdminPage() {
 		}
 	}
 
+	async function moveCategory(index: number, dir: number) {
+		if (!isAdmin) return;
+		const target = index + dir;
+		if (target < 0 || target >= categories.length) return;
+		const next = [...categories];
+		[next[index], next[target]] = [next[target], next[index]];
+		setCategories(next);
+		setLoading(true);
+		setError('');
+		try {
+			await apiFetch('/admin/categories/reorder', {
+				method: 'POST',
+				headers: getSecurityHeaders('POST'),
+				body: JSON.stringify({ ids: next.map((c) => c.id) })
+			});
+			alert('分类顺序已保存');
+		} catch (e: any) {
+			setError(String(e?.message || e));
+			await refresh();
+		} finally {
+			setLoading(false);
+		}
+	}
+
 	function openEdit(u: any) {
 		setEditUserId(u.id);
 		setEditEmail(u.email || '');
@@ -346,7 +370,7 @@ export function AdminPage() {
 									</Button>
 								</div>
 								<div className="space-y-2">
-									{categories.map((c) => (
+									{categories.map((c, idx) => (
 										<div key={c.id} className="flex items-center justify-between rounded-md border p-3 text-sm">
 											{editingCategoryId === c.id ? (
 												<Input
@@ -358,6 +382,12 @@ export function AdminPage() {
 												<span>{c.name}</span>
 											)}
 											<div className="flex items-center gap-2">
+												<Button variant="outline" size="sm" disabled={loading || idx === 0} onClick={() => moveCategory(idx, -1)}>
+														⬆ 上移
+													</Button>
+												<Button variant="outline" size="sm" disabled={loading || idx === categories.length - 1} onClick={() => moveCategory(idx, 1)}>
+														⬇ 下移
+													</Button>
 												{editingCategoryId === c.id ? (
 													<>
 														<Button variant="outline" size="sm" disabled={loading} onClick={() => updateCategory(c.id)}>

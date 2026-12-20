@@ -192,6 +192,19 @@ export default {
 					await env.cforum_db.prepare('ALTER TABLE posts ADD COLUMN sort_order INTEGER').run();
 				}
 			} catch (e) { console.error('sort_order migration failed', e); }
+			// Migration (2026-12-20): categories manual ordering (admin up/down arrows)
+			try {
+				const ccols:any = await env.cforum_db.prepare("PRAGMA table_info(categories)").all();
+				if ((ccols.results||[]).length && !(ccols.results||[]).some((c:any)=>c.name==='sort_order')) {
+					await env.cforum_db.prepare('ALTER TABLE categories ADD COLUMN sort_order INTEGER').run();
+				}
+				const { results: catRows } = await env.cforum_db.prepare('SELECT id, sort_order FROM categories ORDER BY (sort_order IS NULL) ASC, sort_order ASC, created_at ASC, id ASC').all();
+				if ((catRows||[]).some((c:any)=>c.sort_order===null||c.sort_order===undefined)) {
+					for (let i=0;i<(catRows||[]).length;i++) {
+						await env.cforum_db.prepare('UPDATE categories SET sort_order = ? WHERE id = ?').bind(i, (catRows as any)[i].id).run();
+					}
+				}
+			} catch (e) { console.error('categories sort_order migration failed', e); }
 			try {
 				await env.cforum_db.prepare(`CREATE TABLE IF NOT EXISTS mcp_tokens (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -236,6 +249,7 @@ export default {
 				`CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
+  sort_order INTEGER,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );`,
@@ -426,7 +440,7 @@ export default {
 				return { post, comments };
 			}
 			if (name === 'list_categories') {
-				const { results } = await env.cforum_db.prepare('SELECT * FROM categories ORDER BY created_at ASC').all();
+				const { results } = await env.cforum_db.prepare('SELECT * FROM categories ORDER BY (sort_order IS NULL) ASC, sort_order ASC, created_at ASC, id ASC').all();
 				return { categories: results };
 			}
 			if (name === 'get_stats') {
@@ -514,7 +528,7 @@ export default {
 			if (name === 'create_category') {
 				const catName = String(args.name || '').trim();
 				if (!catName) throw new Error('name is required');
-				const inserted: any = await env.cforum_db.prepare('INSERT INTO categories (name) VALUES (?) RETURNING id').bind(catName).first();
+				const inserted: any = await env.cforum_db.prepare('INSERT INTO categories (name, sort_order) VALUES (?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories)) RETURNING id').bind(catName).first();
 				await security.logAudit(userId, 'MCP_CREATE_CATEGORY', 'category', String(inserted?.id || catName), { token_id: tokenRow.id }, request);
 				return { success: true, category_id: inserted?.id, name: catName };
 			}
@@ -1348,7 +1362,7 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 		// GET /api/categories
 		if (url.pathname === '/api/categories' && method === 'GET') {
 			try {
-				const { results } = await env.cforum_db.prepare('SELECT * FROM categories ORDER BY created_at ASC').all();
+				const { results } = await env.cforum_db.prepare('SELECT * FROM categories ORDER BY (sort_order IS NULL) ASC, sort_order ASC, created_at ASC, id ASC').all();
 				return jsonResponse(results);
 			} catch (e) {
 				return handleError(e);
@@ -1365,12 +1379,28 @@ const user = await env.cforum_db.prepare('SELECT * FROM users WHERE email_change
 				const { name } = body;
 				if (!name) return jsonResponse({ error: 'Missing name' }, 400);
 				
-				const { success } = await env.cforum_db.prepare('INSERT INTO categories (name) VALUES (?)').bind(name).run();
+				const { success } = await env.cforum_db.prepare('INSERT INTO categories (name, sort_order) VALUES (?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories))').bind(name).run();
 				await security.logAudit(userPayload.id, 'CREATE_CATEGORY', 'category', name, {}, request);
 				return jsonResponse({ success });
 			} catch (e) {
 				return handleError(e);
 			}
+		}
+
+		// POST /api/admin/categories/reorder  {ids:[...]} 分类手动排序（管理员上移/下移保存）
+		if (url.pathname === '/api/admin/categories/reorder' && method === 'POST') {
+			try {
+				const userPayload = await authenticate(request);
+				if (userPayload.role !== 'admin') return jsonResponse({ error: 'Unauthorized' }, 403);
+				const body = await request.json() as any;
+				const ids = Array.isArray(body.ids) ? body.ids.map((x:any)=>parseInt(x)).filter((x:number)=>Number.isFinite(x)) : [];
+				if (!ids.length) return jsonResponse({ error: 'ids required' }, 400);
+				for (let i=0;i<ids.length;i++) {
+					await env.cforum_db.prepare('UPDATE categories SET sort_order = ? WHERE id = ?').bind(i, ids[i]).run();
+				}
+				await security.logAudit(userPayload.id, 'ADMIN_REORDER_CATEGORIES', 'category', ids.join(','), { count: ids.length }, request);
+				return jsonResponse({ success: true, count: ids.length });
+			} catch (e) { return handleError(e); }
 		}
 
 		// PUT /api/admin/categories/:id
